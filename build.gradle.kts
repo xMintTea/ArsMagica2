@@ -5,8 +5,10 @@ plugins {
 
 val modVersion = providers.gradleProperty("modVersion").getOrElse("1.0.0")
 
-afterEvaluate {
-    tasks.named<Jar>("jar") {
-        archiveFileName.set("AM2-1.7.10-$modVersion-minted.jar")
-    }
+tasks.named<Jar>("jar") {
+    archiveClassifier.set("dev")
+}
+
+tasks.named("reobfJar") {
+    (this as AbstractArchiveTask).archiveFileName.set("AM2-1.7.10-$modVersion-minted.jar")
 }
