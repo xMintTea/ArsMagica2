@@ -11,6 +11,7 @@ import am2.api.power.PowerTypes;
 import am2.api.spell.component.interfaces.ISkillTreeEntry;
 import am2.api.spell.component.interfaces.ISpellModifier;
 import am2.api.spell.component.interfaces.ISpellPart;
+import am2.blocks.BlockData;
 import am2.blocks.BlocksCommonProxy;
 import am2.items.ItemEssence;
 import am2.items.ItemsCommonProxy;
@@ -47,6 +48,7 @@ import net.minecraftforge.common.util.Constants;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class TileEntityCraftingAltar extends TileEntityAMPower implements IMultiblockStructureController{
 
@@ -85,6 +87,9 @@ public class TileEntityCraftingAltar extends TileEntityAMPower implements IMulti
 
 	private static final int augmatl_mutex = 2;
 	private static final int lectern_mutex = 4;
+
+    private final Map<StructureGroup, Integer> augGroupBonuses_primary = new HashMap<StructureGroup, Integer>();
+    private final Map<StructureGroup, Integer> augGroupBonuses_secondary = new HashMap<StructureGroup, Integer>();
 	//==============================================
 	// Structure Groups
 	//==============================================
@@ -129,289 +134,246 @@ public class TileEntityCraftingAltar extends TileEntityAMPower implements IMulti
 		}
 	}
 
-	private void setupMultiblock(){
-		primary = new MultiblockStructureDefinition("craftingAltar_alt");
+    private void setupMultiblock(){
+        primary = new MultiblockStructureDefinition("craftingAltar_alt");
 
-		Block[] augMatls = new Block[]{
-				Blocks.glass,
-				Blocks.coal_block,
-				Blocks.redstone_block,
-				Blocks.iron_block,
-				Blocks.lapis_block,
-				Blocks.gold_block,
-				Blocks.diamond_block,
-				Blocks.emerald_block,
-				BlocksCommonProxy.AMOres,
-				BlocksCommonProxy.AMOres
-		};
+        Map<BlockData, Integer> augments = AMCore.config.getAltarAugments();
+        augGroupBonuses_primary.clear();
 
-		int[] augMetas = new int[]{
-				0, //glass
-				0, //coal
-				0, //redstone
-				0, //iron
-				0, //lapis
-				0, //gold
-				0, //diamond
-				0,  //emerald
-				BlocksCommonProxy.AMOres.META_MOONSTONE_BLOCK,
-				BlocksCommonProxy.AMOres.META_SUNSTONE_BLOCK
-		};
+        int augIndex = 0;
+        for (Map.Entry<BlockData, Integer> entry : augments.entrySet()){
+            BlockData data = entry.getKey();
+            StructureGroup group = primary.createGroup("augmatl_" + augIndex++, augmatl_mutex);
+            augGroupBonuses_primary.put(group, entry.getValue());
 
-		lecternGroup_primary = new StructureGroup[4];
+            primary.addAllowedBlock(group, -1, 0, -2, data.block, data.meta);
+            primary.addAllowedBlock(group, -1, 0,  2, data.block, data.meta);
+            primary.addAllowedBlock(group,  1, 0, -2, data.block, data.meta);
+            primary.addAllowedBlock(group,  1, 0,  2, data.block, data.meta);
+            primary.addAllowedBlock(group,  0, -4, 0, data.block, data.meta);
+        }
 
-		for (int i = 0; i < lecternGroup_primary.length; ++i){
-			lecternGroup_primary[i] = primary.createGroup("lectern" + i, lectern_mutex);
-		}
+        lecternGroup_primary = new StructureGroup[4];
 
-		int count = 0;
-		for (int i = -2; i <= 2; i += 4){
-			primary.addAllowedBlock(lecternGroup_primary[count], i, -3, i, BlocksCommonProxy.blockLectern);
-			primary.addAllowedBlock(lecternGroup_primary[count], i, -2, -i, Blocks.lever, (count < 2) ? 2 : 1);
-			primary.addAllowedBlock(lecternGroup_primary[count], i, -2, -i, Blocks.lever, (count < 2) ? 10 : 9);
-			count++;
-			primary.addAllowedBlock(lecternGroup_primary[count], i, -3, -i, BlocksCommonProxy.blockLectern);
-			primary.addAllowedBlock(lecternGroup_primary[count], i, -2, i, Blocks.lever, (count < 2) ? 2 : 1);
-			primary.addAllowedBlock(lecternGroup_primary[count], i, -2, i, Blocks.lever, (count < 2) ? 10 : 9);
-			count++;
-		}
+        for (int i = 0; i < lecternGroup_primary.length; ++i){
+            lecternGroup_primary[i] = primary.createGroup("lectern" + i, lectern_mutex);
+        }
 
-		augMatl_primary = new StructureGroup[augMatls.length];
-		for (int i = 0; i < augMatls.length; ++i)
-			augMatl_primary[i] = primary.createGroup("augmatl" + i, augmatl_mutex);
+        int count = 0;
+        for (int i = -2; i <= 2; i += 4){
+            primary.addAllowedBlock(lecternGroup_primary[count], i, -3, i, BlocksCommonProxy.blockLectern);
+            primary.addAllowedBlock(lecternGroup_primary[count], i, -2, -i, Blocks.lever, (count < 2) ? 2 : 1);
+            primary.addAllowedBlock(lecternGroup_primary[count], i, -2, -i, Blocks.lever, (count < 2) ? 10 : 9);
+            count++;
+            primary.addAllowedBlock(lecternGroup_primary[count], i, -3, -i, BlocksCommonProxy.blockLectern);
+            primary.addAllowedBlock(lecternGroup_primary[count], i, -2, i, Blocks.lever, (count < 2) ? 2 : 1);
+            primary.addAllowedBlock(lecternGroup_primary[count], i, -2, i, Blocks.lever, (count < 2) ? 10 : 9);
+            count++;
+        }
 
-		//row 0
-		for (int i = 0; i < augMatls.length; ++i)
-			primary.addAllowedBlock(augMatl_primary[i], -1, 0, -2, augMatls[i], augMetas[i]);
+        //row 0
+        primary.addAllowedBlock(-1, 0, -1, Blocks.stone_brick_stairs, 0);
+        primary.addAllowedBlock(-1, 0, 0, Blocks.stone_brick_stairs, 0);
+        primary.addAllowedBlock(-1, 0, 1, Blocks.stone_brick_stairs, 0);
 
-		primary.addAllowedBlock(-1, 0, -1, Blocks.stone_brick_stairs, 0);
-		primary.addAllowedBlock(-1, 0, 0, Blocks.stone_brick_stairs, 0);
-		primary.addAllowedBlock(-1, 0, 1, Blocks.stone_brick_stairs, 0);
+        primary.addAllowedBlock(0, 0, -2, Blocks.stone_brick_stairs, 2);
+        primary.addAllowedBlock(0, 0, -1, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(0, 0, 0, BlocksCommonProxy.craftingAltar);
+        primary.addAllowedBlock(0, 0, 1, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(0, 0, 2, Blocks.stone_brick_stairs, 3);
 
-		for (int i = 0; i < augMatls.length; ++i)
-			primary.addAllowedBlock(augMatl_primary[i], -1, 0, 2, augMatls[i], augMetas[i]);
+        primary.addAllowedBlock(1, 0, -1, Blocks.stone_brick_stairs, 1);
+        primary.addAllowedBlock(1, 0, 0, Blocks.stone_brick_stairs, 1);
+        primary.addAllowedBlock(1, 0, 1, Blocks.stone_brick_stairs, 1);
 
-		primary.addAllowedBlock(0, 0, -2, Blocks.stone_brick_stairs, 2);
-		primary.addAllowedBlock(0, 0, -1, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(0, 0, 0, BlocksCommonProxy.craftingAltar);
-		primary.addAllowedBlock(0, 0, 1, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(0, 0, 2, Blocks.stone_brick_stairs, 3);
+        //row 1
+        primary.addAllowedBlock(1, -1, -2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(1, -1, -1, Blocks.stone_brick_stairs, 7);
+        primary.addAllowedBlock(1, -1, 1, Blocks.stone_brick_stairs, 6);
+        primary.addAllowedBlock(1, -1, 2, Blocks.stonebrick, 0);
 
-		for (int i = 0; i < augMatls.length; ++i)
-			primary.addAllowedBlock(augMatl_primary[i], 1, 0, -2, augMatls[i], augMetas[i]);
+        primary.addAllowedBlock(0, -1, -2, BlocksCommonProxy.magicWall, 0);
+        primary.addAllowedBlock(0, -1, 2, BlocksCommonProxy.magicWall, 0);
 
-		primary.addAllowedBlock(1, 0, -1, Blocks.stone_brick_stairs, 1);
-		primary.addAllowedBlock(1, 0, 0, Blocks.stone_brick_stairs, 1);
-		primary.addAllowedBlock(1, 0, 1, Blocks.stone_brick_stairs, 1);
+        primary.addAllowedBlock(-1, -1, -2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(-1, -1, -1, Blocks.stone_brick_stairs, 7);
+        primary.addAllowedBlock(-1, -1, 1, Blocks.stone_brick_stairs, 6);
+        primary.addAllowedBlock(-1, -1, 2, Blocks.stonebrick, 0);
 
-		for (int i = 0; i < augMatls.length; ++i)
-			primary.addAllowedBlock(augMatl_primary[i], 1, 0, 2, augMatls[i], augMetas[i]);
+        //row 2
+        primary.addAllowedBlock(1, -2, -2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(1, -2, 2, Blocks.stonebrick, 0);
 
-		//row 1
-		primary.addAllowedBlock(1, -1, -2, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(1, -1, -1, Blocks.stone_brick_stairs, 7);
-		primary.addAllowedBlock(1, -1, 1, Blocks.stone_brick_stairs, 6);
-		primary.addAllowedBlock(1, -1, 2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(0, -2, -2, BlocksCommonProxy.magicWall, 0);
+        primary.addAllowedBlock(0, -2, 2, BlocksCommonProxy.magicWall, 0);
 
-		primary.addAllowedBlock(0, -1, -2, BlocksCommonProxy.magicWall, 0);
-		primary.addAllowedBlock(0, -1, 2, BlocksCommonProxy.magicWall, 0);
+        primary.addAllowedBlock(-1, -2, -2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(-1, -2, 2, Blocks.stonebrick, 0);
 
-		primary.addAllowedBlock(-1, -1, -2, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(-1, -1, -1, Blocks.stone_brick_stairs, 7);
-		primary.addAllowedBlock(-1, -1, 1, Blocks.stone_brick_stairs, 6);
-		primary.addAllowedBlock(-1, -1, 2, Blocks.stonebrick, 0);
+        //row 3
+        primary.addAllowedBlock(1, -3, -2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(1, -3, 2, Blocks.stonebrick, 0);
 
-		//row 2
-		primary.addAllowedBlock(1, -2, -2, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(1, -2, 2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(0, -3, -2, BlocksCommonProxy.magicWall, 0);
+        primary.addAllowedBlock(0, -3, 2, BlocksCommonProxy.magicWall, 0);
 
-		primary.addAllowedBlock(0, -2, -2, BlocksCommonProxy.magicWall, 0);
-		primary.addAllowedBlock(0, -2, 2, BlocksCommonProxy.magicWall, 0);
+        primary.addAllowedBlock(-1, -3, -2, Blocks.stonebrick, 0);
+        primary.addAllowedBlock(-1, -3, 2, Blocks.stonebrick, 0);
 
-		primary.addAllowedBlock(-1, -2, -2, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(-1, -2, 2, Blocks.stonebrick, 0);
+        //row 4
+        for (int i = -2; i <= 2; ++i){
+            for (int j = -2; j <= 2; ++j){
+                if (i != 0 || j != 0){
+                    primary.addAllowedBlock(i, -4, j, Blocks.stonebrick, 0);
+                }
+            }
+        }
 
+        wood_primary = primary.copyGroup("main", "main_wood");
+        wood_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.planks);
+        wood_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.oak_stairs);
 
-		//row 3
-		primary.addAllowedBlock(1, -3, -2, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(1, -3, 2, Blocks.stonebrick, 0);
+        quartz_primary = primary.copyGroup("main", "main_quartz");
+        quartz_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.quartz_block);
+        quartz_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.quartz_stairs);
 
-		primary.addAllowedBlock(0, -3, -2, BlocksCommonProxy.magicWall, 0);
-		primary.addAllowedBlock(0, -3, 2, BlocksCommonProxy.magicWall, 0);
+        netherbrick_primary = primary.copyGroup("main", "main_netherbrick");
+        netherbrick_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.nether_brick);
+        netherbrick_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.nether_brick_stairs);
 
-		primary.addAllowedBlock(-1, -3, -2, Blocks.stonebrick, 0);
-		primary.addAllowedBlock(-1, -3, 2, Blocks.stonebrick, 0);
+        cobble_primary = primary.copyGroup("main", "main_cobble");
+        cobble_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.cobblestone);
+        cobble_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.stone_stairs);
 
-		//row 4
-		for (int i = -2; i <= 2; ++i){
-			for (int j = -2; j <= 2; ++j){
-				if (i == 0 && j == 0){
-					for (int n = 0; n < augMatls.length; ++n)
-						primary.addAllowedBlock(augMatl_primary[n], i, -4, j, augMatls[n], augMetas[n]);
-				}else{
-					primary.addAllowedBlock(i, -4, j, Blocks.stonebrick, 0);
-				}
-			}
-		}
+        brick_primary = primary.copyGroup("main", "main_brick");
+        brick_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.brick_block);
+        brick_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.brick_stairs);
 
-		wood_primary = primary.copyGroup("main", "main_wood");
-		wood_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.planks);
-		wood_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.oak_stairs);
+        sandstone_primary = primary.copyGroup("main", "main_sandstone");
+        sandstone_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.sandstone);
+        sandstone_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.sandstone_stairs);
 
-		quartz_primary = primary.copyGroup("main", "main_quartz");
-		quartz_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.quartz_block);
-		quartz_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.quartz_stairs);
+        witchwood_primary = primary.copyGroup("main", "main_witchwood");
+        witchwood_primary.replaceAllBlocksOfType(Blocks.stonebrick, BlocksCommonProxy.witchwoodPlanks);
+        witchwood_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, BlocksCommonProxy.witchwoodStairs);
 
-		netherbrick_primary = primary.copyGroup("main", "main_netherbrick");
-		netherbrick_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.nether_brick);
-		netherbrick_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.nether_brick_stairs);
+        //Secondary
+        secondary = new MultiblockStructureDefinition("craftingAltar");
 
-		cobble_primary = primary.copyGroup("main", "main_cobble");
-		cobble_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.cobblestone);
-		cobble_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.stone_stairs);
+        augGroupBonuses_secondary.clear();
+        augIndex = 0;
+        for (Map.Entry<BlockData, Integer> entry : augments.entrySet()){
+            BlockData data = entry.getKey();
+            StructureGroup group = secondary.createGroup("augmatl_" + augIndex++, augmatl_mutex);
+            augGroupBonuses_secondary.put(group, entry.getValue());
 
-		brick_primary = primary.copyGroup("main", "main_brick");
-		brick_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.brick_block);
-		brick_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.brick_stairs);
+            secondary.addAllowedBlock(group, -2, 0, -1, data.block, data.meta);
+            secondary.addAllowedBlock(group,  2, 0, -1, data.block, data.meta);
+            secondary.addAllowedBlock(group, -2, 0,  1, data.block, data.meta);
+            secondary.addAllowedBlock(group,  2, 0,  1, data.block, data.meta);
+            secondary.addAllowedBlock(group,  0, -4, 0, data.block, data.meta);
+        }
 
-		sandstone_primary = primary.copyGroup("main", "main_sandstone");
-		sandstone_primary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.sandstone);
-		sandstone_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.sandstone_stairs);
+        lecternGroup_secondary = new StructureGroup[4];
 
-		witchwood_primary = primary.copyGroup("main", "main_witchwood");
-		witchwood_primary.replaceAllBlocksOfType(Blocks.stonebrick, BlocksCommonProxy.witchwoodPlanks);
-		witchwood_primary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, BlocksCommonProxy.witchwoodStairs);
+        for (int i = 0; i < lecternGroup_secondary.length; ++i){
+            lecternGroup_secondary[i] = secondary.createGroup("lectern" + i, lectern_mutex);
+        }
 
-		//Secondary
-		secondary = new MultiblockStructureDefinition("craftingAltar");
+        count = 0;
+        for (int i = -2; i <= 2; i += 4){
+            secondary.addAllowedBlock(lecternGroup_secondary[count], i, -3, i, BlocksCommonProxy.blockLectern);
+            secondary.addAllowedBlock(lecternGroup_secondary[count], -i, -2, i, Blocks.lever, (count < 2) ? 4 : 3);
+            secondary.addAllowedBlock(lecternGroup_secondary[count], -i, -2, i, Blocks.lever, (count < 2) ? 12 : 11);
+            count++;
+            secondary.addAllowedBlock(lecternGroup_secondary[count], -i, -3, i, BlocksCommonProxy.blockLectern);
+            secondary.addAllowedBlock(lecternGroup_secondary[count], i, -2, i, Blocks.lever, (count < 2) ? 4 : 3);
+            secondary.addAllowedBlock(lecternGroup_secondary[count], i, -2, i, Blocks.lever, (count < 2) ? 12 : 11);
+            count++;
+        }
 
-		lecternGroup_secondary = new StructureGroup[4];
+        //row 0
+        secondary.addAllowedBlock(-1, 0, -1, Blocks.stone_brick_stairs, 2);
+        secondary.addAllowedBlock(0, 0, -1, Blocks.stone_brick_stairs, 2);
+        secondary.addAllowedBlock(1, 0, -1, Blocks.stone_brick_stairs, 2);
 
-		for (int i = 0; i < lecternGroup_secondary.length; ++i){
-			lecternGroup_secondary[i] = secondary.createGroup("lectern" + i, lectern_mutex);
-		}
+        secondary.addAllowedBlock(-2, 0, 0, Blocks.stone_brick_stairs, 0);
+        secondary.addAllowedBlock(-1, 0, 0, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(0, 0, 0, BlocksCommonProxy.craftingAltar);
+        secondary.addAllowedBlock(1, 0, 0, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(2, 0, 0, Blocks.stone_brick_stairs, 1);
 
-		count = 0;
-		for (int i = -2; i <= 2; i += 4){
-			secondary.addAllowedBlock(lecternGroup_secondary[count], i, -3, i, BlocksCommonProxy.blockLectern);
-			secondary.addAllowedBlock(lecternGroup_secondary[count], -i, -2, i, Blocks.lever, (count < 2) ? 4 : 3);
-			secondary.addAllowedBlock(lecternGroup_secondary[count], -i, -2, i, Blocks.lever, (count < 2) ? 12 : 11);
-			count++;
-			secondary.addAllowedBlock(lecternGroup_secondary[count], -i, -3, i, BlocksCommonProxy.blockLectern);
-			secondary.addAllowedBlock(lecternGroup_secondary[count], i, -2, i, Blocks.lever, (count < 2) ? 4 : 3);
-			secondary.addAllowedBlock(lecternGroup_secondary[count], i, -2, i, Blocks.lever, (count < 2) ? 12 : 11);
-			count++;
-		}
+        secondary.addAllowedBlock(-1, 0, 1, Blocks.stone_brick_stairs, 3);
+        secondary.addAllowedBlock(0, 0, 1, Blocks.stone_brick_stairs, 3);
+        secondary.addAllowedBlock(1, 0, 1, Blocks.stone_brick_stairs, 3);
 
-		augMatl_secondary = new StructureGroup[augMatls.length];
-		for (int i = 0; i < augMatls.length; ++i)
-			augMatl_secondary[i] = secondary.createGroup("augmatl" + i, augmatl_mutex);
+        //row 1
+        secondary.addAllowedBlock(-2, -1, 1, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(-1, -1, 1, Blocks.stone_brick_stairs, 5);
+        secondary.addAllowedBlock(1, -1, 1, Blocks.stone_brick_stairs, 4);
+        secondary.addAllowedBlock(2, -1, 1, Blocks.stonebrick, 0);
 
-		//row 0
-		for (int i = 0; i < augMatls.length; ++i)
-			secondary.addAllowedBlock(augMatl_secondary[i], -2, 0, -1, augMatls[i], augMetas[i]);
+        secondary.addAllowedBlock(-2, -1, 0, BlocksCommonProxy.magicWall, 0);
+        secondary.addAllowedBlock(2, -1, 0, BlocksCommonProxy.magicWall, 0);
 
-		secondary.addAllowedBlock(-1, 0, -1, Blocks.stone_brick_stairs, 2);
-		secondary.addAllowedBlock(0, 0, -1, Blocks.stone_brick_stairs, 2);
-		secondary.addAllowedBlock(1, 0, -1, Blocks.stone_brick_stairs, 2);
+        secondary.addAllowedBlock(-2, -1, -1, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(-1, -1, -1, Blocks.stone_brick_stairs, 5);
+        secondary.addAllowedBlock(1, -1, -1, Blocks.stone_brick_stairs, 4);
+        secondary.addAllowedBlock(2, -1, -1, Blocks.stonebrick, 0);
 
-		for (int i = 0; i < augMatls.length; ++i)
-			secondary.addAllowedBlock(augMatl_secondary[i], 2, 0, -1, augMatls[i], augMetas[i]);
+        //row 2
+        secondary.addAllowedBlock(-2, -2, 1, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(2, -2, 1, Blocks.stonebrick, 0);
 
-		secondary.addAllowedBlock(-2, 0, 0, Blocks.stone_brick_stairs, 0);
-		secondary.addAllowedBlock(-1, 0, 0, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(0, 0, 0, BlocksCommonProxy.craftingAltar);
-		secondary.addAllowedBlock(1, 0, 0, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(2, 0, 0, Blocks.stone_brick_stairs, 1);
+        secondary.addAllowedBlock(-2, -2, 0, BlocksCommonProxy.magicWall, 0);
+        secondary.addAllowedBlock(2, -2, 0, BlocksCommonProxy.magicWall, 0);
 
-		for (int i = 0; i < augMatls.length; ++i)
-			secondary.addAllowedBlock(augMatl_secondary[i], -2, 0, 1, augMatls[i], augMetas[i]);
+        secondary.addAllowedBlock(-2, -2, -1, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(2, -2, -1, Blocks.stonebrick, 0);
 
-		secondary.addAllowedBlock(-1, 0, 1, Blocks.stone_brick_stairs, 3);
-		secondary.addAllowedBlock(0, 0, 1, Blocks.stone_brick_stairs, 3);
-		secondary.addAllowedBlock(1, 0, 1, Blocks.stone_brick_stairs, 3);
+        //row 3
+        secondary.addAllowedBlock(-2, -3, 1, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(2, -3, 1, Blocks.stonebrick, 0);
 
-		for (int i = 0; i < augMatls.length; ++i)
-			secondary.addAllowedBlock(augMatl_secondary[i], 2, 0, 1, augMatls[i], augMetas[i]);
+        secondary.addAllowedBlock(-2, -3, 0, BlocksCommonProxy.magicWall, 0);
+        secondary.addAllowedBlock(2, -3, 0, BlocksCommonProxy.magicWall, 0);
 
-		//row 1
-		secondary.addAllowedBlock(-2, -1, 1, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(-1, -1, 1, Blocks.stone_brick_stairs, 5);
-		secondary.addAllowedBlock(1, -1, 1, Blocks.stone_brick_stairs, 4);
-		secondary.addAllowedBlock(2, -1, 1, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(-2, -3, -1, Blocks.stonebrick, 0);
+        secondary.addAllowedBlock(2, -3, -1, Blocks.stonebrick, 0);
 
-		secondary.addAllowedBlock(-2, -1, 0, BlocksCommonProxy.magicWall, 0);
-		secondary.addAllowedBlock(2, -1, 0, BlocksCommonProxy.magicWall, 0);
+        //row 4
+        for (int i = -2; i <= 2; ++i){
+            for (int j = -2; j <= 2; ++j){
+                if (i != 0 || j != 0){
+                    secondary.addAllowedBlock(i, -4, j, Blocks.stonebrick, 0);
+                }
+            }
+        }
 
-		secondary.addAllowedBlock(-2, -1, -1, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(-1, -1, -1, Blocks.stone_brick_stairs, 5);
-		secondary.addAllowedBlock(1, -1, -1, Blocks.stone_brick_stairs, 4);
-		secondary.addAllowedBlock(2, -1, -1, Blocks.stonebrick, 0);
+        wood_secondary = secondary.copyGroup("main", "main_wood");
+        wood_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.planks);
+        wood_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.oak_stairs);
+        quartz_secondary = secondary.copyGroup("main", "main_quartz");
+        quartz_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.quartz_block);
+        quartz_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.quartz_stairs);
+        netherbrick_secondary = secondary.copyGroup("main", "main_netherbrick");
+        netherbrick_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.nether_brick);
+        netherbrick_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.nether_brick_stairs);
+        cobble_secondary = secondary.copyGroup("main", "main_cobble");
+        cobble_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.cobblestone);
+        cobble_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.stone_stairs);
+        brick_secondary = secondary.copyGroup("main", "main_brick");
+        brick_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.brick_block);
+        brick_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.brick_stairs);
+        sandstone_secondary = secondary.copyGroup("main", "main_sandstone");
+        sandstone_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.sandstone);
+        sandstone_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.sandstone_stairs);
+        witchwood_secondary = secondary.copyGroup("main", "main_witchwood");
+        witchwood_secondary.replaceAllBlocksOfType(Blocks.stonebrick, BlocksCommonProxy.witchwoodPlanks);
+        witchwood_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, BlocksCommonProxy.witchwoodStairs);
+    }
 
-		//row 2
-		secondary.addAllowedBlock(-2, -2, 1, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(2, -2, 1, Blocks.stonebrick, 0);
-
-		secondary.addAllowedBlock(-2, -2, 0, BlocksCommonProxy.magicWall, 0);
-		secondary.addAllowedBlock(2, -2, 0, BlocksCommonProxy.magicWall, 0);
-
-		secondary.addAllowedBlock(-2, -2, -1, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(2, -2, -1, Blocks.stonebrick, 0);
-
-
-		//row 3
-		secondary.addAllowedBlock(-2, -3, 1, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(2, -3, 1, Blocks.stonebrick, 0);
-
-		secondary.addAllowedBlock(-2, -3, 0, BlocksCommonProxy.magicWall, 0);
-		secondary.addAllowedBlock(2, -3, 0, BlocksCommonProxy.magicWall, 0);
-
-		secondary.addAllowedBlock(-2, -3, -1, Blocks.stonebrick, 0);
-		secondary.addAllowedBlock(2, -3, -1, Blocks.stonebrick, 0);
-
-		//row 4
-		for (int i = -2; i <= 2; ++i){
-			for (int j = -2; j <= 2; ++j){
-				if (i == 0 && j == 0){
-					for (int n = 0; n < augMatls.length; ++n)
-						secondary.addAllowedBlock(augMatl_secondary[n], i, -4, j, augMatls[n], augMetas[n]);
-				}else{
-					secondary.addAllowedBlock(i, -4, j, Blocks.stonebrick, 0);
-				}
-			}
-		}
-
-		wood_secondary = secondary.copyGroup("main", "main_wood");
-		wood_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.planks);
-		wood_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.oak_stairs);
-
-		quartz_secondary = secondary.copyGroup("main", "main_quartz");
-		quartz_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.quartz_block);
-		quartz_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.quartz_stairs);
-
-		netherbrick_secondary = secondary.copyGroup("main", "main_netherbrick");
-		netherbrick_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.nether_brick);
-		netherbrick_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.nether_brick_stairs);
-
-		cobble_secondary = secondary.copyGroup("main", "main_cobble");
-		cobble_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.cobblestone);
-		cobble_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.stone_stairs);
-
-		brick_secondary = secondary.copyGroup("main", "main_brick");
-		brick_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.brick_block);
-		brick_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.brick_stairs);
-
-		sandstone_secondary = secondary.copyGroup("main", "main_sandstone");
-		sandstone_secondary.replaceAllBlocksOfType(Blocks.stonebrick, Blocks.sandstone);
-		sandstone_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, Blocks.sandstone_stairs);
-
-		witchwood_secondary = secondary.copyGroup("main", "main_witchwood");
-		witchwood_secondary.replaceAllBlocksOfType(Blocks.stonebrick, BlocksCommonProxy.witchwoodPlanks);
-		witchwood_secondary.replaceAllBlocksOfType(Blocks.stone_brick_stairs, BlocksCommonProxy.witchwoodStairs);
-
-	}
-
-	@Override
+        @Override
 	public MultiblockStructureDefinition getDefinition(){
 		return secondary;
 	}
@@ -711,80 +673,76 @@ public class TileEntityCraftingAltar extends TileEntityAMPower implements IMulti
 		return items;
 	}
 
-	private void checkStructure(){
+    private void checkStructure(){
 
-		if ((isCrafting && checkCounter++ < 50) || (!isCrafting && checkCounter++ < 200)){
-			return;
-		}
-		checkCounter = 0;
+        if ((isCrafting && checkCounter++ < 50) || (!isCrafting && checkCounter++ < 200)){
+            return;
+        }
+        checkCounter = 0;
 
-		boolean primaryvalid = primary.checkStructure(worldObj, xCoord, yCoord, zCoord);
-		boolean secondaryvalid = secondary.checkStructure(worldObj, xCoord, yCoord, zCoord);
-		if (!primaryvalid && !secondaryvalid){
-			if (isCrafting) setCrafting(false);
-		}
+        boolean primaryvalid = primary.checkStructure(worldObj, xCoord, yCoord, zCoord);
+        boolean secondaryvalid = secondary.checkStructure(worldObj, xCoord, yCoord, zCoord);
+        if (!primaryvalid && !secondaryvalid){
+            if (isCrafting) setCrafting(false);
+        }
 
-		//locate lectern and lever & material groups
-		if (primaryvalid || secondaryvalid){
-			maxEffects = 0;
-			ArrayList<StructureGroup> lecternGroups = null;
-			ArrayList<StructureGroup> augmatlGroups = null;
-			ArrayList<StructureGroup> mainmatlGroups = null;
-			if (primaryvalid){
-				lecternGroups = primary.getMatchedGroups(lectern_mutex, worldObj, xCoord, yCoord, zCoord);
-				augmatlGroups = primary.getMatchedGroups(augmatl_mutex, worldObj, xCoord, yCoord, zCoord);
-				mainmatlGroups = primary.getMatchedGroups(MultiblockStructureDefinition.MAINGROUP_MUTEX, worldObj, xCoord, yCoord, zCoord);
-			}else if (secondaryvalid){
-				lecternGroups = secondary.getMatchedGroups(lectern_mutex, worldObj, xCoord, yCoord, zCoord);
-				augmatlGroups = secondary.getMatchedGroups(augmatl_mutex, worldObj, xCoord, yCoord, zCoord);
-				mainmatlGroups = secondary.getMatchedGroups(MultiblockStructureDefinition.MAINGROUP_MUTEX, worldObj, xCoord, yCoord, zCoord);
-			}
-			if (lecternGroups != null && lecternGroups.size() > 0){
-				StructureGroup group = lecternGroups.get(0);
-				HashMap<BlockCoord, ArrayList<BlockDec>> blocks = group.getAllowedBlocks();
+        //locate lectern and lever & material groups
+        if (primaryvalid || secondaryvalid){
+            maxEffects = 0;
+            ArrayList<StructureGroup> lecternGroups = null;
+            ArrayList<StructureGroup> augmatlGroups = null;
+            ArrayList<StructureGroup> mainmatlGroups = null;
+            if (primaryvalid){
+                lecternGroups = primary.getMatchedGroups(lectern_mutex, worldObj, xCoord, yCoord, zCoord);
+                augmatlGroups = primary.getMatchedGroups(augmatl_mutex, worldObj, xCoord, yCoord, zCoord);
+                mainmatlGroups = primary.getMatchedGroups(MultiblockStructureDefinition.MAINGROUP_MUTEX, worldObj, xCoord, yCoord, zCoord);
+            }else if (secondaryvalid){
+                lecternGroups = secondary.getMatchedGroups(lectern_mutex, worldObj, xCoord, yCoord, zCoord);
+                augmatlGroups = secondary.getMatchedGroups(augmatl_mutex, worldObj, xCoord, yCoord, zCoord);
+                mainmatlGroups = secondary.getMatchedGroups(MultiblockStructureDefinition.MAINGROUP_MUTEX, worldObj, xCoord, yCoord, zCoord);
+            }
+            if (lecternGroups != null && lecternGroups.size() > 0){
+                StructureGroup group = lecternGroups.get(0);
+                HashMap<BlockCoord, ArrayList<BlockDec>> blocks = group.getAllowedBlocks();
 
-				for (BlockCoord bc : blocks.keySet()){
-					Block block = worldObj.getBlock(xCoord + bc.getX(), yCoord + bc.getY(), zCoord + bc.getZ());
-					if (block == BlocksCommonProxy.blockLectern){
-						podiumLocation = bc;
-					}else if (block == Blocks.lever){
-						switchLocation = bc;
-					}
-				}
-			}
-			if (augmatlGroups != null && augmatlGroups.size() == 1){
-				StructureGroup group = augmatlGroups.get(0);
-				int index = -1;
-				for (StructureGroup augmatlGroup : primaryvalid ? augMatl_primary : augMatl_secondary){
-					index++;
-					if (augmatlGroup == group){
-						break;
-					}
-				}
-				maxEffects = index + 1;
-			}
-			if (mainmatlGroups != null && mainmatlGroups.size() == 1){
-				StructureGroup group = mainmatlGroups.get(0);
-				if (group == wood_primary || group == wood_secondary)
-					maxEffects += 1;
-				else if (group == cobble_primary || group == cobble_secondary || group == sandstone_primary || group == sandstone_secondary)
-					maxEffects += 1;
-				else if (group == brick_primary || group == brick_secondary || group == witchwood_primary || group == witchwood_secondary)
-					maxEffects += 2;
-				else if (group == netherbrick_primary || group == netherbrick_secondary || group == quartz_primary || group == quartz_secondary)
-					maxEffects += 3;
-				else //default of stone brick
-					maxEffects += 2;
-			}
-		}else{
-			podiumLocation = null;
-			switchLocation = null;
-			maxEffects = 0;
-		}
+                for (BlockCoord bc : blocks.keySet()){
+                    Block block = worldObj.getBlock(xCoord + bc.getX(), yCoord + bc.getY(), zCoord + bc.getZ());
+                    if (block == BlocksCommonProxy.blockLectern){
+                        podiumLocation = bc;
+                    }else if (block == Blocks.lever){
+                        switchLocation = bc;
+                    }
+                }
+            }
+            if (augmatlGroups != null && augmatlGroups.size() == 1){
+                StructureGroup group = augmatlGroups.get(0);
+                Map<StructureGroup, Integer> bonusMap = primaryvalid ? augGroupBonuses_primary : augGroupBonuses_secondary;
+                Integer bonus = bonusMap.get(group);
+                if (bonus != null){
+                    maxEffects = bonus;
+                }
+            }
+            if (mainmatlGroups != null && mainmatlGroups.size() == 1){
+                StructureGroup group = mainmatlGroups.get(0);
+                if (group == wood_primary || group == wood_secondary)
+                    maxEffects += 1;
+                else if (group == cobble_primary || group == cobble_secondary || group == sandstone_primary || group == sandstone_secondary)
+                    maxEffects += 1;
+                else if (group == brick_primary || group == brick_secondary || group == witchwood_primary || group == witchwood_secondary)
+                    maxEffects += 2;
+                else if (group == netherbrick_primary || group == netherbrick_secondary || group == quartz_primary || group == quartz_secondary)
+                    maxEffects += 3;
+                else //default of stone brick
+                    maxEffects += 2;
+            }
+        }else{
+            podiumLocation = null;
+            switchLocation = null;
+            maxEffects = 0;
+        }
 
-		//maxEffects = 2;
-		setStructureValid(primaryvalid || secondaryvalid);
-	}
+        setStructureValid(primaryvalid || secondaryvalid);
+    }
 
 	private void checkForStartCondition(){
 		if (this.worldObj.isRemote || !structureValid || this.isCrafting) return;
